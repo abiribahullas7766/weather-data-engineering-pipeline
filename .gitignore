@@ -1,0 +1,20 @@
+.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+.env
+.env.*
+!.env.example
+
+logs/*.log
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Ignore raw data by default; keep sample files eligible for version control.
+data/raw/*
+!data/raw/sample*
