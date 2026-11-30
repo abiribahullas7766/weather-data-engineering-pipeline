@@ -2,6 +2,12 @@
 **/__pycache__/
 *.pyc
 *.pyo
+
+# Test and coverage artifacts
+.pytest_cache/
+.coverage*
+htmlcov/
+
 .env
 .env.*
 !.env.example
@@ -18,3 +24,6 @@ logs/*.log
 # Ignore raw data by default; keep sample files eligible for version control.
 data/raw/*
 !data/raw/sample*
+
+# Ignore generated processed weather data.
+data/processed/**/*.json
