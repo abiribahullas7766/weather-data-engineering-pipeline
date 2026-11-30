@@ -13,7 +13,7 @@ from src.weather_api import fetch_weather
 logger = configure_logger()
 
 
-def main() -> None:
+def main() -> int:
     """Fetch current weather data for Pabna, Bangladesh."""
     logger.info("Weather data pipeline started.")
     try:
@@ -23,7 +23,7 @@ def main() -> None:
         logger.info("Current weather data: %s", weather_data)
     except RequestException:
         logger.exception("Could not retrieve weather data.")
-        return
+        return 1
 
     raw_data_dir = (
         Path(__file__).resolve().parent.parent / "data" / "raw" / "weather"
@@ -38,7 +38,7 @@ def main() -> None:
             json.dump(weather_data, file, indent=4)
     except (OSError, TypeError, ValueError):
         logger.exception("Could not save raw weather data.")
-        return
+        return 1
 
     logger.info("Raw weather data saved successfully to %s", raw_data_file)
 
@@ -48,7 +48,7 @@ def main() -> None:
         for error in validation_errors:
             logger.error("Data quality validation error: %s", error)
         logger.error("Weather data pipeline failed due to data quality issues.")
-        return
+        return 1
 
     logger.info("Weather data transformation completed successfully.")
     logger.info("Data quality validation passed.")
@@ -69,11 +69,12 @@ def main() -> None:
             json.dump(transformed_data, file, indent=4)
     except (OSError, TypeError, ValueError):
         logger.exception("Could not save processed weather data.")
-        return
+        return 1
 
     logger.info("Processed weather data saved successfully to %s", processed_data_file)
     logger.info("Weather data pipeline completed successfully.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

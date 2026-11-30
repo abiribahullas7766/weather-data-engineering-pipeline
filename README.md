@@ -1,160 +1,136 @@
 # Weather Data Engineering Pipeline
 
-## 1. Project Overview
+A small Python pipeline that fetches current weather observations from the
+[Open-Meteo API](https://open-meteo.com/) for Pabna, Bangladesh, validates and
+transforms the response, and stores raw and processed JSON files locally.
 
-**Weather Data Engineering Pipeline** is a Python-based data engineering project in initial setup. It is designed to ingest weather data from the public Open-Meteo API and prepare reliable, analytics-ready datasets for downstream reporting and analysis.
-
-This repository is being established as a portfolio project to demonstrate practical data engineering patterns, including API ingestion, layered data storage, transformation, validation, and pipeline orchestration. The implementation is not yet present; the components below describe the intended architecture and development plan.
-
-## 2. Business Problem
-
-Weather conditions influence decisions in areas such as operations, logistics, agriculture, retail, and energy planning. Raw API responses are typically unsuitable for direct analysis because they may contain nested structures, inconsistent timestamps, missing values, and changing field schemas.
-
-The planned pipeline will convert public weather observations into consistent, queryable datasets so that downstream users can analyze trends and support operational decisions without managing source API complexity.
-
-## 3. Project Objectives
-
-- Ingest weather data from a public weather API.
-- Preserve source data in a replayable raw data format.
-- Apply validation, cleaning, and standardization rules.
-- Produce structured datasets for analytics and reporting.
-- Define repeatable batch workflows for local and scheduled execution.
-- Introduce automated checks for data quality and pipeline output.
-- Document architecture, assumptions, and operating procedures.
-
-> **Status:** These objectives are planned. Pipeline code, transformations, tests, monitoring, and scheduling have not yet been implemented.
-
-## 4. Data Source — Open-Meteo API
-
-The project is planned to use the [Open-Meteo API](https://open-meteo.com/), a public API that provides weather forecasts and historical weather data.
-
-Potential ingestion parameters include:
-
-- Latitude and longitude
-- Requested weather variables
-- Timezone
-- Forecast or historical date range
-- Hourly or daily resolution
-
-The final source configuration and requested fields will be documented when ingestion is implemented. Attribution and usage requirements should be reviewed against the current Open-Meteo terms and API documentation.
-
-## 5. Technologies Used
-
-### Established in the workspace
-
-- **Python** — Project runtime
-- **Git** — Source control
-- **Virtual environment** — Local dependency isolation
-
-### Planned technologies
-
-- **HTTP/API client** — API request handling
-- **Pandas or PyArrow** — Data transformation and tabular processing
-- **SQL or a local analytical database** — Processed data storage
-- **Pytest** — Data and pipeline testing
-- **GitHub Actions** — Planned CI automation
-- **Logging and scheduling tools** — Planned operational observability and automation
-
-These technologies indicate the proposed stack and do not represent implemented capabilities.
-
-## 6. Planned Pipeline Architecture
+## Pipeline workflow
 
 ```text
-Open-Meteo API
-      |
-      v
-Extract (Python)
-      |
-      v
-Raw / Bronze Storage
-      |
-      v
-Clean & Transform / Silver
-      |
-      v
-Analytics Dataset / Gold
-      |
-      v
-Dashboards, Reports, or Downstream Applications
+Open-Meteo API -> Raw JSON -> Transformation -> Data validation -> Processed JSON
 ```
 
-The planned design separates source extraction from transformation and analytics-ready output. It should support reruns, investigation of source records, and clear lineage between stages.
+1. **Extract:** Request current weather for latitude `23.9985` and longitude
+   `89.2335`. The request asks for temperature, relative humidity,
+   precipitation, and wind speed, with a 30-second timeout.
+2. **Store raw data:** Save the API response under `data/raw/weather/` before
+   transformation and validation.
+3. **Transform:** Flatten the current-weather response into a record containing
+   location, coordinates, timezone, observation time, temperature, humidity,
+   precipitation, and wind speed.
+4. **Validate:** Check required fields, finite numeric values, coordinate
+   bounds, humidity range, and non-negative precipitation and wind speed.
+5. **Store processed data:** Write the transformed record under
+   `data/processed/weather/` only when validation passes.
 
-## 7. Project Structure
+Output filenames include a timestamp. The pipeline creates the output
+directories as needed. A raw file may remain if a later transformation or
+validation stage fails.
 
-The current repository contains initial workspace configuration. The following structure is planned and may change during implementation:
+## Data quality and error handling
+
+The validator requires all transformed fields to be present and non-null. It
+also checks that numeric values are finite, latitude is between -90 and 90,
+longitude is between -180 and 180, humidity is between 0 and 100, and
+precipitation and wind speed are non-negative. Boolean values are not accepted
+as numeric measurements.
+
+Request and HTTP failures are logged with a traceback. Raw or processed file
+write failures are also logged with a traceback. Validation errors are logged
+and prevent processed output and the successful-completion message. Unexpected
+transformation errors are not swallowed and propagate to the caller. For
+recognized failures, `main()` logs the problem and returns status `1`; the
+module entry point passes that status to `SystemExit`, so the process exits
+non-zero. A successful run returns status `0`.
+
+## Logging
+
+`src/logger.py` configures an INFO-level logger with console and file handlers.
+The file log is written to `logs/weather_pipeline.log`; the directory is
+created when the logger is configured.
+
+## Technologies
+
+- Python
+- Requests for HTTP requests
+- Open-Meteo current weather API
+- Pytest for automated tests
+- Pytest-cov for coverage reports
+
+The dependency ranges are listed in `requirements.txt`. The project does not
+currently declare a supported Python-version range.
+
+## Project structure
 
 ```text
 weather-data-engineering-pipeline/
 ├── .gitignore
 ├── README.md
-├── src/
-│   ├── extract/
-│   ├── transform/
-│   └── pipeline/
-├── tests/
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── analytics/
-├── config/
-├── notebooks/
 ├── requirements.txt
-└── pyproject.toml
+├── src/
+│   ├── logger.py
+│   ├── main.py
+│   ├── transform.py
+│   ├── validate.py
+│   └── weather_api.py
+├── tests/
+│   ├── test_api_connection.py
+│   ├── test_logger.py
+│   ├── test_main.py
+│   ├── test_transform.py
+│   ├── test_validate.py
+│   └── test_weather_api.py
+├── data/                       # Pipeline output; generated locally
+│   ├── raw/weather/
+│   └── processed/weather/
+└── logs/                       # Generated log output
 ```
 
-Directories and files shown under `src/`, `tests/`, `data/`, `config/`, and `notebooks/` are planned rather than currently implemented.
+The API and pipeline tests use mocks; running the test suite does not require
+calling the live API. Generated data and log files are excluded from Git by
+`.gitignore`.
 
-## 8. Data Engineering Workflow
+## Setup on Windows
 
-The planned workflow is:
+Run these commands from the repository root in PowerShell:
 
-1. **Configure locations and variables** — Define coordinates, weather fields, date ranges, and timezone settings.
-2. **Extract** — Call the Open-Meteo API and persist the returned payload in a raw format.
-3. **Validate source payloads** — Check response structure, status, required fields, and data completeness.
-4. **Transform** — Normalize timestamps, flatten nested records, standardize units, and remove invalid fields.
-5. **Load** — Write validated observations to layered analytics storage.
-6. **Quality check** — Verify uniqueness, ranges, completeness, freshness, and schema consistency.
-7. **Expose data** — Provide analytics-ready tables or files for downstream use.
-8. **Automate** — Schedule and monitor recurring runs after the core pipeline is validated.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-No workflow step is implemented at this stage.
+## Run the pipeline
 
-## 9. Data Quality Considerations
+From the repository root, run:
 
-The project will address data quality explicitly during implementation. Planned checks include:
+```powershell
+python -m src.main
+```
 
-- Required API fields and valid response structures
-- Null and missing measurements
-- Duplicate location and timestamp records
-- Timestamp parsing, ordering, and timezone consistency
-- Unit and geographic coordinate consistency
-- Plausible ranges for temperature, precipitation, humidity, wind, and pressure
-- Completeness across expected time intervals
-- Source freshness and extraction failure alerts
-- Schema changes that could break downstream transformations
-- Traceability from analytics records back to raw source data
+The pipeline makes a request to the Open-Meteo API and writes output files
+locally.
 
-No data quality framework or automated validations are implemented yet.
+## Run tests and coverage
 
-## 10. Project Status
+Run all tests:
 
-**Current phase:** Initial setup
+```powershell
+python -m pytest
+```
 
-Completed:
+Show coverage in the terminal and generate an HTML report in `htmlcov/`:
 
-- Repository and local Python workspace initialized
-- Project README created
+```powershell
+python -m pytest --cov=src --cov-report=term-missing --cov-report=html
+```
 
-Planned:
+Open `htmlcov/index.html` in a browser to view the HTML report.
 
-- API extraction module
-- Raw, processed, and analytics data layers
-- Data transformations and normalization
-- Data quality checks
-- Unit and integration tests
-- Logging and error handling
-- Pipeline scheduling and automation
-- CI/CD configuration
-- Monitoring and alerting
-- Usage documentation and example analytics
+## Current limitations
+
+- Fetches current weather only.
+- Stores data as local JSON files; there is no database.
+- No cloud deployment.
+- No orchestration or scheduling.
+- No monitoring or alerting.
